@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghép Logo Cloudinary - Tự động tải</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            background: #f4f4f4; 
+            margin: 0; 
+            padding: 20px; 
+        }
+        .container { 
+            max-width: 1100px; 
+            margin: 0 auto; 
+            background: white; 
+            padding: 25px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 25px rgba(0,0,0,0.1); 
+            text-align: center;
+        }
+        button, input { 
+            padding: 12px 18px; 
+            margin: 8px; 
+            font-size: 16px; 
+            border-radius: 8px; 
+        }
+        button { 
+            background: #0066ff; 
+            color: white; 
+            border: none; 
+            cursor: pointer; 
+        }
+        button:hover { background: #0052cc; }
+        .preset-btn { 
+            background: #28a745; 
+            font-size: 15px; 
+        }
+        img { 
+            max-width: 100%; 
+            border: 3px solid #333; 
+            border-radius: 10px; 
+            margin: 15px 0; 
+        }
+        .success { color: #28a745; font-weight: bold; margin: 15px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖼️ Ghép Logo bằng Cloudinary (Giữ nguyên chất lượng gốc)</h1>
+        
+        <p><strong>Bước 1:</strong> Upload Ảnh nền</p>
+        <input type="file" id="bgInput" accept="image/*"><br><br>
+        
+        <p><strong>Bước 2:</strong> Upload Logo</p>
+        <input type="file" id="logoInput" accept="image/*">
+
+        <div style="margin: 25px 0;">
+            <strong>Chọn vị trí logo:</strong><br><br>
+            <button class="preset-btn" onclick="setPosition('south_east')">Góc dưới phải</button>
+            <button class="preset-btn" onclick="setPosition('south_west')">Góc dưới trái</button>
+            <button class="preset-btn" onclick="setPosition('north_east')">Góc trên phải</button>
+            <button class="preset-btn" onclick="setPosition('north_west')">Góc trên trái</button>
+            <button class="preset-btn" onclick="setPosition('center')">Giữa ảnh</button>
+        </div>
+
+        <button onclick="generateAndDownload()" style="font-size: 18px; padding: 14px 30px;">
+            🚀 Tạo ảnh ghép & Tải về ngay
+        </button>
+
+        <div id="result" style="margin-top: 30px;"></div>
+    </div>
+
+    <script>
+        // ================== THAY THÔNG TIN CỦA BẠN VÀO ĐÂY ==================
+        const cloudName = "dc8vnnvir";                    // Cloud Name của bạn
+        const uploadPreset = "telegram_bot_upload";       // Upload Preset của bạn
+
+        let bgPublicId = null;
+        let logoPublicId = null;
+        let currentGravity = "center";     // vị trí mặc định
+        let logoWidth = 1200;               // Kích thước logo (pixel) - dễ chỉnh
+        let opacity = 90;                  // Độ trong suốt (90%)
+
+        // Upload file lên Cloudinary
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("upload_preset", uploadPreset);
+
+            try {
+                const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+                    method: "POST",
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.error) throw data.error;
+                return data.public_id;
+            } catch (err) {
+                alert("Upload lỗi: " + err.message);
+                console.error(err);
+            }
+        }
+
+        document.getElementById("bgInput").addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            bgPublicId = await uploadFile(file);
+            if (bgPublicId) alert("✅ Ảnh nền đã upload thành công!");
+        });
+
+        document.getElementById("logoInput").addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            logoPublicId = await uploadFile(file);
+            if (logoPublicId) alert("✅ Logo đã upload thành công!");
+        });
+
+        function setPosition(gravity) {
+            currentGravity = gravity;
+            alert("Đã chọn vị trí: " + gravity);
+        }
+
+        // Hàm tạo ảnh + Tự động tải về
+        async function generateAndDownload() {
+            if (!bgPublicId || !logoPublicId) {
+                alert("Vui lòng upload cả Ảnh nền và Logo trước!");
+                return;
+            }
+
+            const overlay = logoPublicId.replace(/\//g, ':');
+            const transformation = `l_${overlay},w_${logoWidth},o_${opacity},fl_layer_apply,g_${currentGravity},x_50,y_400`;
+
+            const finalUrl = `https://res.cloudinary.com/${cloudName}/image/upload/${transformation}/${bgPublicId}`;
+
+            // Hiển thị ảnh xem trước
+            document.getElementById("result").innerHTML = `
+                <p class="success">✅ Đang tạo và tải ảnh về máy...</p>
+                <img src="${finalUrl}" alt="Kết quả">
+            `;
+
+            // Tự động tải file về
+            try {
+                const response = await fetch(finalUrl);
+                const blob = await response.blob();
+                
+                const downloadUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = 'anh-ghep-logo.png';     // Tên file khi tải
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(downloadUrl);
+
+            } catch (err) {
+                console.error(err);
+                alert("Không thể tải tự động. Bạn có thể click chuột phải vào ảnh và chọn 'Lưu ảnh'");
+            }
+        }
+    </script>
+</body>
+</html>
